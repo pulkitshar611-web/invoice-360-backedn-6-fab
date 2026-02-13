@@ -14,6 +14,7 @@ const router = express.Router();
 
 // Only Superadmin can manage plan requests
 router.post('/', authenticateToken, authorizeRoles('SUPERADMIN'), createPlanRequest);
+router.post('/public/submit', createPlanRequest); // Public route for landing page
 router.get('/', authenticateToken, authorizeRoles('SUPERADMIN'), getPlanRequests);
 router.get('/:id', authenticateToken, authorizeRoles('SUPERADMIN'), getPlanRequestById);
 router.put('/:id', authenticateToken, authorizeRoles('SUPERADMIN'), updatePlanRequest);

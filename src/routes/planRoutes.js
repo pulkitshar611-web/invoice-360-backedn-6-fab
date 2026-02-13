@@ -13,6 +13,7 @@ const router = express.Router();
 // Only Superadmin can manage plans
 router.post('/', authenticateToken, authorizeRoles('SUPERADMIN'), createPlan);
 router.get('/', authenticateToken, authorizeRoles('SUPERADMIN'), getPlans);
+router.get('/public/all', getPlans); // Public route for landing page
 router.get('/:id', authenticateToken, authorizeRoles('SUPERADMIN'), getPlanById);
 router.put('/:id', authenticateToken, authorizeRoles('SUPERADMIN'), updatePlan);
 router.delete('/:id', authenticateToken, authorizeRoles('SUPERADMIN'), deletePlan);

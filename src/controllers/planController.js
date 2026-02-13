@@ -29,9 +29,9 @@ const createPlan = async (req, res) => {
                 storageCapacity,
                 billingCycle,
                 status,
-                modules: modules || [],
+                modules: modules ? JSON.stringify(modules) : '[]',
                 totalPrice: parseFloat(totalPrice) || 0,
-                descriptions: descriptions || []
+                descriptions: descriptions ? JSON.stringify(descriptions) : '[]'
             }
         });
 
@@ -47,11 +47,29 @@ const getPlans = async (req, res) => {
         const plans = await prisma.plan.findMany({
             include: {
                 _count: {
-                    select: { companies: true }
+                    select: { company: true }
                 }
             }
         });
-        res.json(plans);
+
+        const formattedPlans = plans.map(plan => {
+            try {
+                return {
+                    ...plan,
+                    modules: plan.modules ? JSON.parse(plan.modules) : [],
+                    descriptions: plan.descriptions ? JSON.parse(plan.descriptions) : []
+                };
+            } catch (e) {
+                console.error(`Error parsing fields for plan ${plan.id}:`, e);
+                return {
+                    ...plan,
+                    modules: [],
+                    descriptions: []
+                };
+            }
+        });
+
+        res.json(formattedPlans);
     } catch (error) {
         console.error('Get Plans Error:', error);
         res.status(500).json({ error: error.message });
@@ -64,11 +82,21 @@ const getPlanById = async (req, res) => {
             where: { id: parseInt(req.params.id) },
             include: {
                 _count: {
-                    select: { companies: true }
+                    select: { company: true }
                 }
             }
         });
         if (!plan) return res.status(404).json({ message: 'Plan not found' });
+
+        try {
+            plan.modules = plan.modules ? JSON.parse(plan.modules) : [];
+            plan.descriptions = plan.descriptions ? JSON.parse(plan.descriptions) : [];
+        } catch (e) {
+            console.error(`Error parsing fields for plan ${plan.id}:`, e);
+            plan.modules = [];
+            plan.descriptions = [];
+        }
+
         res.json(plan);
     } catch (error) {
         console.error('Get Plan By ID Error:', error);
@@ -105,11 +133,21 @@ const updatePlan = async (req, res) => {
                 storageCapacity,
                 billingCycle,
                 status,
-                modules: modules || [],
+                modules: modules ? JSON.stringify(modules) : '[]',
                 totalPrice: parseFloat(totalPrice) || 0,
-                descriptions: descriptions || []
+                descriptions: descriptions ? JSON.stringify(descriptions) : '[]'
             }
         });
+
+        // Parse back for response
+        try {
+            plan.modules = plan.modules ? JSON.parse(plan.modules) : [];
+            plan.descriptions = plan.descriptions ? JSON.parse(plan.descriptions) : [];
+        } catch (e) {
+            // If parse fails after update (unlikely if we just stringified), return safe defaults
+            plan.modules = [];
+            plan.descriptions = [];
+        }
 
         res.json(plan);
     } catch (error) {

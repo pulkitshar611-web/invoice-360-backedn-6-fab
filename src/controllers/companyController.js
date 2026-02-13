@@ -55,6 +55,10 @@ const createCompany = async (req, res) => {
                 }
             });
 
+            // Initialize default data for the new company
+            const { initializeCompanyData } = require('../services/companyInitializationService');
+            await initializeCompanyData(company.id, tx);
+
             return { company, user };
         });
 
@@ -71,7 +75,7 @@ const getCompanies = async (req, res) => {
     try {
         const companies = await prisma.company.findMany({
             include: {
-                users: true,
+                user: true,
                 plan: true
             }
         });
@@ -167,10 +171,33 @@ const updateCompany = async (req, res) => {
 
         console.log('💾 Updating company with data:', updateData);
 
-        const company = await prisma.company.update({
-            where: { id: parseInt(req.params.id) },
-            data: updateData,
-            include: { plan: true }
+        const companyId = parseInt(req.params.id);
+
+        const company = await prisma.$transaction(async (tx) => {
+            // 1. Update Company Data
+            const updatedCompany = await tx.company.update({
+                where: { id: companyId },
+                data: updateData,
+                include: { plan: true }
+            });
+
+            // 2. Update Admin User (Role: COMPANY)
+            const { password, userEmail } = req.body;
+            let userUpdateData = {};
+
+            if (email) userUpdateData.email = email; // If company email changes, user email changes too? User wants specific fields.
+            if (password) {
+                userUpdateData.password = await bcrypt.hash(password, 10);
+            }
+
+            if (Object.keys(userUpdateData).length > 0) {
+                await tx.user.updateMany({
+                    where: { companyId: companyId, role: 'COMPANY' },
+                    data: userUpdateData
+                });
+            }
+
+            return updatedCompany;
         });
 
         console.log('✅ Company updated successfully!');

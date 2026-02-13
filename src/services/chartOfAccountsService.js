@@ -2,10 +2,10 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 // Initialize Default Chart of Accounts for a Company
-const initializeChartOfAccounts = async (companyId) => {
+const initializeChartOfAccounts = async (companyId, tx = prisma) => {
     try {
         // 1. Verify Company exists
-        const company = await prisma.company.findUnique({
+        const company = await tx.company.findUnique({
             where: { id: companyId }
         });
 
@@ -17,7 +17,7 @@ const initializeChartOfAccounts = async (companyId) => {
         }
 
         // 2. Check if already initialized
-        const existing = await prisma.accountgroup.findFirst({
+        const existing = await tx.accountgroup.findFirst({
             where: { companyId, name: 'Assets' }
         });
 
@@ -29,7 +29,7 @@ const initializeChartOfAccounts = async (companyId) => {
         }
 
         // Create Primary Account Groups
-        const assets = await prisma.accountgroup.create({
+        const assets = await tx.accountgroup.create({
             data: {
                 name: 'Assets',
                 type: 'ASSETS',
@@ -37,7 +37,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const liabilities = await prisma.accountgroup.create({
+        const liabilities = await tx.accountgroup.create({
             data: {
                 name: 'Liabilities',
                 type: 'LIABILITIES',
@@ -45,7 +45,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const income = await prisma.accountgroup.create({
+        const income = await tx.accountgroup.create({
             data: {
                 name: 'Income',
                 type: 'INCOME',
@@ -53,7 +53,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const expenses = await prisma.accountgroup.create({
+        const expenses = await tx.accountgroup.create({
             data: {
                 name: 'Expenses',
                 type: 'EXPENSES',
@@ -61,7 +61,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const equity = await prisma.accountgroup.create({
+        const equity = await tx.accountgroup.create({
             data: {
                 name: 'Equity',
                 type: 'EQUITY',
@@ -70,7 +70,7 @@ const initializeChartOfAccounts = async (companyId) => {
         });
 
         // Create Sub Groups under Assets
-        const cash = await prisma.accountsubgroup.create({
+        const cash = await tx.accountsubgroup.create({
             data: {
                 name: 'Cash',
                 groupId: assets.id,
@@ -78,7 +78,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const bank = await prisma.accountsubgroup.create({
+        const bank = await tx.accountsubgroup.create({
             data: {
                 name: 'Bank',
                 groupId: assets.id,
@@ -86,7 +86,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const accountsReceivable = await prisma.accountsubgroup.create({
+        const accountsReceivable = await tx.accountsubgroup.create({
             data: {
                 name: 'Accounts Receivable',
                 groupId: assets.id,
@@ -95,7 +95,7 @@ const initializeChartOfAccounts = async (companyId) => {
         });
 
         // Create Sub Groups under Liabilities
-        const accountsPayable = await prisma.accountsubgroup.create({
+        const accountsPayable = await tx.accountsubgroup.create({
             data: {
                 name: 'Accounts Payable',
                 groupId: liabilities.id,
@@ -104,7 +104,7 @@ const initializeChartOfAccounts = async (companyId) => {
         });
 
         // Create Sub Groups under Income
-        const salesIncome = await prisma.accountsubgroup.create({
+        const salesIncome = await tx.accountsubgroup.create({
             data: {
                 name: 'Sales Income',
                 groupId: income.id,
@@ -112,7 +112,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const serviceIncome = await prisma.accountsubgroup.create({
+        const serviceIncome = await tx.accountsubgroup.create({
             data: {
                 name: 'Service Income',
                 groupId: income.id,
@@ -120,7 +120,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const otherIncome = await prisma.accountsubgroup.create({
+        const otherIncome = await tx.accountsubgroup.create({
             data: {
                 name: 'Other Income',
                 groupId: income.id,
@@ -129,7 +129,7 @@ const initializeChartOfAccounts = async (companyId) => {
         });
 
         // Create Sub Groups under Expenses
-        const directExpenses = await prisma.accountsubgroup.create({
+        const directExpenses = await tx.accountsubgroup.create({
             data: {
                 name: 'Direct Expenses',
                 groupId: expenses.id,
@@ -137,7 +137,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        const indirectExpenses = await prisma.accountsubgroup.create({
+        const indirectExpenses = await tx.accountsubgroup.create({
             data: {
                 name: 'Indirect Expenses',
                 groupId: expenses.id,
@@ -146,7 +146,7 @@ const initializeChartOfAccounts = async (companyId) => {
         });
 
         // Create Default Ledgers
-        await prisma.ledger.create({
+        await tx.ledger.create({
             data: {
                 name: 'Cash in Hand',
                 groupId: assets.id,
@@ -157,7 +157,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        await prisma.ledger.create({
+        await tx.ledger.create({
             data: {
                 name: 'Inventory Asset',
                 groupId: assets.id,
@@ -167,7 +167,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        await prisma.ledger.create({
+        await tx.ledger.create({
             data: {
                 name: 'Cost of Goods Sold',
                 groupId: expenses.id,
@@ -178,7 +178,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        await prisma.ledger.create({
+        await tx.ledger.create({
             data: {
                 name: 'Inventory Adjustment Expense',
                 groupId: expenses.id,
@@ -189,7 +189,7 @@ const initializeChartOfAccounts = async (companyId) => {
             }
         });
 
-        await prisma.ledger.create({
+        await tx.ledger.create({
             data: {
                 name: 'Opening Balance Equity',
                 groupId: equity.id,
@@ -641,7 +641,7 @@ const updateLedger = async (id, companyId, data) => {
         if (data.openingBalance !== undefined && data.openingBalance !== null) {
             const oldOpening = parseFloat(existingLedger.openingBalance) || 0;
             const newOpening = parseFloat(data.openingBalance) || 0;
-            
+
             if (oldOpening !== newOpening) {
                 const diff = newOpening - oldOpening;
                 newCurrentBalance = (parseFloat(existingLedger.currentBalance) || 0) + diff;

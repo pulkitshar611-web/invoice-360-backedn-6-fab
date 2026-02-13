@@ -12,7 +12,7 @@ const createPlanRequest = async (req, res) => {
             startDate
         } = req.body;
 
-        const planRequest = await prisma.planRequest.create({
+        const planRequest = await prisma.planrequest.create({
             data: {
                 companyName,
                 email,
@@ -33,7 +33,7 @@ const createPlanRequest = async (req, res) => {
 
 const getPlanRequests = async (req, res) => {
     try {
-        const planRequests = await prisma.planRequest.findMany({
+        const planRequests = await prisma.planrequest.findMany({
             include: {
                 plan: true
             },
@@ -50,7 +50,7 @@ const getPlanRequests = async (req, res) => {
 
 const getPlanRequestById = async (req, res) => {
     try {
-        const planRequest = await prisma.planRequest.findUnique({
+        const planRequest = await prisma.planrequest.findUnique({
             where: { id: parseInt(req.params.id) },
             include: {
                 plan: true
@@ -76,7 +76,7 @@ const updatePlanRequest = async (req, res) => {
             status
         } = req.body;
 
-        const planRequest = await prisma.planRequest.update({
+        const planRequest = await prisma.planrequest.update({
             where: { id: parseInt(req.params.id) },
             data: {
                 companyName,
@@ -98,7 +98,7 @@ const updatePlanRequest = async (req, res) => {
 
 const deletePlanRequest = async (req, res) => {
     try {
-        await prisma.planRequest.delete({
+        await prisma.planrequest.delete({
             where: { id: parseInt(req.params.id) }
         });
         res.json({ message: 'Plan request deleted successfully' });
@@ -110,11 +110,83 @@ const deletePlanRequest = async (req, res) => {
 
 const approvePlanRequest = async (req, res) => {
     try {
-        const planRequest = await prisma.planRequest.update({
-            where: { id: parseInt(req.params.id) },
-            data: { status: 'Accepted' }
+        const requestId = parseInt(req.params.id);
+
+        // 1. Get the request details
+        const request = await prisma.planrequest.findUnique({
+            where: { id: requestId }
         });
-        res.json(planRequest);
+
+        if (!request) {
+            return res.status(404).json({ message: 'Plan request not found' });
+        }
+
+        if (request.status === 'Accepted') {
+            return res.status(400).json({ message: 'Request already accepted' });
+        }
+
+        // 2. Create Company and User in a transaction
+        const result = await prisma.$transaction(async (tx) => {
+            // Update request status
+            await tx.planrequest.update({
+                where: { id: requestId },
+                data: { status: 'Accepted' }
+            });
+
+            // Check if company already exists by email
+            const existingCompany = await tx.company.findUnique({ where: { email: request.email } });
+            if (existingCompany) {
+                throw new Error('Company with this email already exists');
+            }
+
+            // Fetch Plan details to get currency and other info
+            const plan = await tx.plan.findUnique({ where: { id: request.planId } });
+
+            // Calculate End Date based on billing cycle
+            const startDate = new Date(request.startDate);
+            let endDate = new Date(startDate);
+            if (request.billingCycle === 'Yearly') {
+                endDate.setFullYear(startDate.getFullYear() + 1);
+            } else {
+                endDate.setMonth(startDate.getMonth() + 1);
+            }
+
+            // Create Company
+            const company = await tx.company.create({
+                data: {
+                    name: request.companyName,
+                    email: request.email,
+                    currency: plan?.currency || 'USD',
+                    startDate: startDate,
+                    endDate: endDate,
+                    planId: request.planId,
+                    planType: request.billingCycle
+                }
+            });
+
+            // Create Admin User for the company
+            const bcrypt = require('bcryptjs');
+            const initialPassword = req.body.password || '123456';
+            const hashedInitialPassword = await bcrypt.hash(initialPassword, 10);
+
+            await tx.user.create({
+                data: {
+                    name: request.companyName,
+                    email: request.email,
+                    password: hashedInitialPassword,
+                    role: 'COMPANY',
+                    companyId: company.id
+                }
+            });
+
+            // Initialize default data for the new company
+            const { initializeCompanyData } = require('../services/companyInitializationService');
+            await initializeCompanyData(company.id, tx);
+
+            return company;
+        });
+
+        res.json({ message: 'Request accepted and company created', company: result });
     } catch (error) {
         console.error('Approve Plan Request Error:', error);
         res.status(500).json({ error: error.message });
@@ -123,7 +195,7 @@ const approvePlanRequest = async (req, res) => {
 
 const rejectPlanRequest = async (req, res) => {
     try {
-        const planRequest = await prisma.planRequest.update({
+        const planRequest = await prisma.planrequest.update({
             where: { id: parseInt(req.params.id) },
             data: { status: 'Rejected' }
         });
